@@ -1,0 +1,39 @@
+[project]
+name = "SOBA-FluxSAR"
+version = "0.0.1"
+authors = [
+  { name="Owen OD"},
+]
+description = "Scripts for HF model training and inference"
+readme = "README.md"
+requires-python = ">=3.11.0,<3.13.0"
+classifiers = [
+    "Programming Language :: Python :: 3.12",
+]
+
+
+dependencies = [
+  "xarray",
+  "pandas",
+  "numpy", 
+  "scipy", 
+  "fastparquet",
+  "bottleneck",
+  "h5py",
+
+  "matplotlib",
+  "cmcrameri",
+  "ipykernel",
+  "ipywidgets",
+  "jupyterlab",
+  "pyproj",
+
+  "py-automl-lib[shap]",
+]
+
+[project.urls]
+Homepage = "https://github.com/owenodriscoll/SOBA-FluxSAR"
+
+
+
+

@@ -7,9 +7,9 @@ from automl import AutomatedRegression
 from dask.distributed import Client, LocalCluster
 from sklearn.metrics import root_mean_squared_error
 
-from SOBA-FluxSAR.utils.kmeans_resampling import modified_hkmeans_resample
-from SOBA-FluxSAR.utils.metrics import signed_log
-from SOBA-FluxSAR.utils.variables import VARIABLES_TRAINING
+from soba_fluxsar.utils.kmeans_resampling import modified_hkmeans_resample
+from soba_fluxsar.metrics import signed_log
+from soba_fluxsar.utils.variables import VARIABLES_TRAINING
 
 
 ###################################################
@@ -18,8 +18,8 @@ from SOBA-FluxSAR.utils.variables import VARIABLES_TRAINING
 
 ## -- Data source and training output
 experiment = 'training_WV'
-data_input = Path('/project/fluxsar/Data/Sentinel-1/Products/Features/20260601/SLC/WV_database')
-write_folder = Path('../data/models/{experiment}')
+data_input = [i for i in Path('../data/WV/').rglob("*S1?_coaligned_catalogue*ERA5_?.?.parquet")]
+write_folder = Path(f'../data/models/{experiment}')
 
 ## -- Training data selection
 target = ['era5_coare_hsb', 'era5_coare_hlb']

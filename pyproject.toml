@@ -11,7 +11,6 @@ classifiers = [
     "Programming Language :: Python :: 3.12",
 ]
 
-
 dependencies = [
   "xarray",
   "pandas",
@@ -27,12 +26,22 @@ dependencies = [
   "ipywidgets",
   "jupyterlab",
   "pyproj",
+  "scikit-learn",
+  "dask[distributed]",
+  "pyarrow",
 
   "py-automl-lib[shap]",
 ]
 
 [project.urls]
 Homepage = "https://github.com/owenodriscoll/SOBA-FluxSAR"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
 
 
 

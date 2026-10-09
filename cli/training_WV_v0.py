@@ -17,9 +17,9 @@ from soba_fluxsar.utils.variables import VARIABLES_TRAINING
 ###################################################
 
 ## -- Data source and training output
-experiment = 'training_WV'
-data_input = [i for i in Path('/project/fluxsar/Public/SOBA/Data/WV/').rglob("*S1?_coaligned_catalogue*_20261008_*ERA5_?.?.parquet")]
-write_folder = '/project/fluxsar/Data/Sentinel-1/Products/Experiments/20261009_WV_SOBA_VV/'
+experiment = 'training_WV_v0'
+data_input = [str(i) for i in Path('/project/fluxsar/Public/SOBA/Data/WV/').rglob("*S1?_coaligned_catalogue*_20261009_*ERA5_?.?.parquet")]
+write_folder = f'/project/fluxsar/Data/Sentinel-1/Products/Experiments/20261009_WV_SOBA_VV/models/{experiment}/'
 
 ## -- Training data selection
 target = ['era5_coare_hsb', 'era5_coare_hlb']
@@ -113,7 +113,7 @@ if __name__ == "__main__":
             engine="pyarrow",
             filters=filters
         )
-        
+
         df_filt = df_filt.drop_duplicates() 
         df_filt = df_filt.compute()
         df_filt = df_filt.reset_index(drop=True)

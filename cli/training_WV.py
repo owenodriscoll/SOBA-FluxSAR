@@ -18,13 +18,13 @@ from soba_fluxsar.utils.variables import VARIABLES_TRAINING
 
 ## -- Data source and training output
 experiment = 'training_WV'
-data_input = [i for i in Path('../data/WV/').rglob("*S1?_coaligned_catalogue*ERA5_?.?.parquet")]
-write_folder = Path(f'../data/models/{experiment}')
+data_input = [i for i in Path('/project/fluxsar/Public/SOBA/Data/WV/').rglob("*S1?_coaligned_catalogue*_20261008_*ERA5_?.?.parquet")]
+write_folder = '/project/fluxsar/Data/Sentinel-1/Products/Experiments/20261009_WV_SOBA_VV/'
 
 ## -- Training data selection
 target = ['era5_coare_hsb', 'era5_coare_hlb']
-training_start_date = pd.Timestamp('2022-01-01')
-training_end_date = pd.Timestamp('2023-01-01')
+training_start_date = pd.Timestamp('2023-01-01')
+training_end_date = pd.Timestamp('2024-01-01')
 classes_to_include = ['WS', 'MCC', 'POS', 'AF']
 
 ## -- Area of interest and optional training exclusion bounds

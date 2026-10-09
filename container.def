@@ -1,0 +1,81 @@
+Bootstrap: docker
+From: continuumio/miniconda3
+
+%setup
+    mkdir -p ${SROOT}/root/.ssh
+    touch ${SROOT}/root/.ssh/id_ed25519
+
+%environment
+    # Prevent Python from importing packages from the user's ~/.local directory.
+    export PYTHONNOUSERSITE=1
+
+    # Explicitly prioritize the container's Conda installation.
+    export PATH=/opt/conda/bin:$PATH
+    export LD_LIBRARY_PATH=/opt/conda/lib:$LD_LIBRARY_PATH
+
+    source /opt/conda/etc/profile.d/conda.sh
+    conda activate base
+
+%post
+    set -e
+
+    mkdir -p /root/.ssh
+    chmod 700 /root/.ssh
+
+    apt-get update && apt-get install -y --no-install-recommends \
+        git \
+        curl \
+        build-essential \
+        libgl1 && \
+        rm -rf /var/lib/apt/lists/*
+
+    # Configure conda
+    conda config --add channels conda-forge
+    conda config --set channel_priority strict
+    conda config --remove channels defaults || true
+
+    # Install environment
+    conda install -y \
+        python=3.12 \
+        pip \
+        jupyterlab \
+        libgomp
+
+    # Check/fix libgomp linker name
+    if [ ! -e /opt/conda/lib/libgomp.so.1 ]; then
+        echo "libgomp.so.1 missing, creating symlink"
+        ln -s /opt/conda/lib/libgomp.so.1.0.0 /opt/conda/lib/libgomp.so.1
+    else
+        echo "libgomp.so.1 already exists"
+    fi
+
+    ls -l /opt/conda/lib/libgomp.so*
+
+    # Make sure pip belongs to the container's Python.
+    /opt/conda/bin/python -m pip install --upgrade pip
+
+    /opt/conda/bin/python -m pip install \
+        git+ssh://git@github.com/owenodriscoll/SOBA-FluxSAR.git@main
+
+    # Verify LightGBM can load its native library
+    /opt/conda/bin/python -c "import lightgbm; print('LightGBM import OK')"
+
+    # Verify that Python is using the container environment.
+    /opt/conda/bin/python - <<'PY'
+import sys
+import typing_extensions
+import anyio
+
+print("Python:", sys.executable)
+print("typing_extensions:", typing_extensions.__file__)
+print("anyio:", anyio.__file__)
+
+from typing_extensions import sentinel
+print("typing_extensions.sentinel: OK")
+PY
+
+%files
+    ssh_config /root/.ssh/config
+
+%runscript
+    exec "$@"

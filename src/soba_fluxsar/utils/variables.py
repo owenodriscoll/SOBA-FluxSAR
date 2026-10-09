@@ -1,6 +1,6 @@
 
 VARIABLES_TRAINING = [
-    'sar_incidence',
+    'sar_incidence_angle',
     'sar_nrcs',
     'sar_wspd_mean',
     'sar_wspd_std',
@@ -135,3 +135,4 @@ VARIABLES_TRAINING = [
     'sar_kurt_theta_mean_f(0.0025, 0.005]',
     'sar_kurt_theta_std_f(0.0025, 0.005]',
 ]
+

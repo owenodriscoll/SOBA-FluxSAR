@@ -2,8 +2,8 @@ Bootstrap: docker
 From: continuumio/miniconda3
 
 %setup
-    mkdir -p ${SROOT}/root/.ssh
-    touch ${SROOT}/root/.ssh/id_ed25519
+    # mkdir -p ${SROOT}/root/.ssh
+    # touch ${SROOT}/root/.ssh/id_ed25519
 
 %environment
     # Prevent Python from importing packages from the user's ~/.local directory.

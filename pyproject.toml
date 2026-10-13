@@ -30,6 +30,9 @@ dependencies = [
   "dask[distributed]",
   "pyarrow",
 
+  "conformal-tights",
+  "u8darts[all]",
+  "darts>=0.44.0",
   "py-automl-lib[shap]",
 ]
 

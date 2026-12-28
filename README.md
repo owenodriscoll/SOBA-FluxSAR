@@ -1,44 +1,62 @@
 # SOBA-FluxSAR
-<!-- ## Intro
-Repository detailing the FluxSAR processing chain to estimate fluxes from Sentinel-1 SAR images. Summary notebooks are provided following:
-- `TUTORIAL` These detail the download, processing and model development stages on a fraction of data, for illustrative purposes
-- `RESULTS` These illustrate the generation of figures using the complete set of FluxSAR data available on Zenodo (see link below) -->
+Training, inference and evaluation of the baseline models that estimate the sensible heat flux from Sentinel-1 SAR images, for the SAR Ocean Benchmark Analysis (SOBA). The method, the product and the benchmark scores are described in SOBA TN10, the input data in TN6.
+
+| Model | Sentinel-1 mode | Model file |
+|---|---|---|
+| `SOBA_WV_sensible_v1` | WV | [SOBA/Data/WV/models](https://public.spider.surfsara.nl/project/fluxsar/SOBA/Data/WV/models/SOBA_WV_sensible_v1/) |
+| `SOBA_IW_sensible_v1` | IW | [SOBA/Data/IW/models](https://public.spider.surfsara.nl/project/fluxsar/SOBA/Data/IW/models/SOBA_IW_sensible_v1/) |
+
+The datasets and the predictions are in the folders [WV](https://public.spider.surfsara.nl/project/fluxsar/SOBA/Data/WV/) and [IW](https://public.spider.surfsara.nl/project/fluxsar/SOBA/Data/IW/).
+
+## Files
+`<mode>` is `WV` or `IW`.
+
+| File | Purpose |
+|---|---|
+| **`cli/`** | |
+| `SOBA_<mode>_training_v1.py` | Hyperparameter search and stacking of the model |
+| `SOBA_<mode>_inference_v1.py` | Predictions for all test scenes, written as SOBA challenger dataset |
+| `SOBA_benchmark_scores_v1.py` | Benchmark scores of TN10 (instantaneous, spatial, temporal and combined), with the summary figures |
+| `SOBA_colocate_buoy_vignette.py` | Co-location of the WV scenes with the tropical moored buoys |
+| **`notebooks/`** | |
+| `SOBA_<mode>_reference_inferences_v1.ipynb` | Evaluation against ERA5+COARE3.6, and against CERRA for IW |
+| `SOBA_example_predictions_v1.ipynb` | Example IW scene and WV track |
+| `SOBA_WV_buoy_comparison_v1.ipynb` | Comparison to the buoys, and the scores per sensor and swath |
+| **`src/soba_fluxsar/`** | |
+| `utils/variables.py` | Names and order of the SAR features |
+| `utils/kmeans_resampling.py` | K-means selection of the training data |
+| `metrics.py`, `plotting/` | Scores and figures of the notebooks |
 
 ## Installation
-Create a new environment to prevent pip install from breaking anything. Specify Python version 3.12 (it has not been tested for other versions).
+Use Python 3.12; other versions are not tested.
 
 ```bash
-conda create -n ENVNAME -c conda-forge python=3.12
-```
-
-Activate new environment
-```bash
+conda create -n ENVNAME -c conda-forge python=3.12 gdal
 conda activate ENVNAME
-```
-
-Install GDAL (needed to open SAR scenes using `xsar`)
-```bash
-conda install gdal
-```
-
-Install other dependencies
-```bash
-git clone git@github.com:owenodriscoll/SOBA-FluxSAR.git
-cd ../SOBA-FluxSAR
+git clone https://github.com/owenodriscoll/SOBA-FluxSAR.git
+cd SOBA-FluxSAR
 python3 -m pip install -e .
 ```
 
-## Data preparation
-<!-- Data for the demo notebooks can be retrieved from [10.5281/zenodo.19456077](https://doi.org/10.5281/zenodo.19456077). Thata data repository contains two directories (stored as `.zip`) and four `.parquet.zstd` files. Unzip the directories and place these, along with the `.parquet.zstd` files, in the `/FluxSAR-demo/data/` folder. From here they will be automatically called in the notebooks (you can of course also change the paths in the notebooks)
+To load the trained models, use the package versions with which they were made:
 
-| File | Description |
-|------|-------------|
-| `WV_latent_v3_2022-05-12_2025-12-31.parquet.zstd` | Contains features, targets and latent heat flux predictions for global WV vignettes |
-| `WV_sensible_v1_2022-05-12_2025-12-31.parquet.zstd` | Contains features, targets and sensible heat flux predictions for global WV vignettes |
-| `IW_latent_v0_2014-01-01_2025-08-31.parquet.zstd` | Contains features, targets and latent heat flux predictions for subset of IW scenes (North Sea, Mediterranean, east coast of North America) |
-| `IW_sensible_v0_2014-01-01_2025-08-31.parquet.zstd` | Contains features, targets and sensible heat flux predictions for subset of IW scenes (North Sea, Mediterranean, east coast of North America) |
-| `WV_database.zip` | Contains features per WV vignette of entire WV archive from mid 2016 - end 2025. Note that scenes post and pre May 12th 2020 have significant calibration differences, and they should not be mixed without accounting for that (pending application of course). |
-| `WV_classes.zip` | Contains classification labels for each WV vignette per satellite per year, using the operational classifier implemented at Ifremer based on Wang, C., et al., (2019). *A labelled ocean SAR imagery dataset of ten geophysical phenomena from Sentinel‐1 wave mode. Geoscience Data Journal*, 6(2), 105-115. |
-| `TAOTRITON_PIRATA_RAMA_latent.parquet` | Sensible heat fluxes from available platforms in the tropical arrays |
-| `TAOTRITON_PIRATA_RAMA_sensible.parquet` | Latent heat fluxes from available platforms in the tropical arrays | -->
+```bash
+python3 -m pip install py-automl-lib==2.2.14 scikit-learn==1.7.2 lightgbm==4.7.0 catboost==1.2.10 xgboost==3.4.1 cloudpickle==3.1.2
+```
 
+The example notebook also needs the package `hard`: install it with `python3 -m pip install -e ".[examples]"`.
+
+## Usage
+The input and output folders are set in each script and notebook, and refer to the Spider cluster. Replace them with your own folders: each one has a comment above it that starts with `# CHANGE PATH`, and says what the folder contains. To list them all:
+
+```bash
+grep -rn -A1 "CHANGE PATH" cli notebooks
+```
+
+Keep the names of the public files, because the scripts and notebooks search for them. Some input is not public, for example the SAR images of the example notebook. The comment says so.
+
+```bash
+python cli/SOBA_WV_training_v1.py
+python cli/SOBA_WV_inference_v1.py
+python cli/SOBA_benchmark_scores_v1.py WV      # or IW, which needs 64 GB of memory
+```

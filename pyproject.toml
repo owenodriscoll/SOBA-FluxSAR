@@ -21,6 +21,8 @@ dependencies = [
   "h5py",
 
   "matplotlib",
+  "cartopy",
+  "cmocean",
   "cmcrameri",
   "ipykernel",
   "ipywidgets",
@@ -29,11 +31,20 @@ dependencies = [
   "scikit-learn",
   "dask[distributed]",
   "pyarrow",
+  "cloudpickle",
+  "tqdm",
 
   "conformal-tights",
   "u8darts[all]",
   "darts>=0.44.0",
   "py-automl-lib[shap]",
+]
+
+[project.optional-dependencies]
+# the SAR images of the example notebook
+examples = [
+  "h5netcdf",
+  "HARD-lib @ git+https://github.com/owenodriscoll/hard.git",
 ]
 
 [project.urls]

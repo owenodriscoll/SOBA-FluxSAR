@@ -6,7 +6,7 @@ https://soba.ifremer.fr/documents/dataset_description/SOBA_dataset_description_p
 Two files, S1_challenger_<challenger-name>_WV_<productiondate>_<version>.parquet, each for all platforms:
 - FluxSAR: the challenger dataset, with the scenes from the update of the WV calibration (2020-05-12) onwards
 - FluxSAR-pre-20200512: optional, with the scenes before the update. The model is trained on 2023, i.e. on the updated calibration
-Together they have one row per scene of the S1?_reference_test_dataset_WV files (all years except the 2023 training year) and
+Together they have one row per scene of the S1_reference_test_dataset_WV file (all years except the 2023 training year) and
 only the columns `primary_key` and `hsb_predicted`. The reference values are not included: join on `primary_key`. There is no
 conformal step, so no scenes are held out for calibration.
 """
@@ -38,7 +38,7 @@ output_directory = Path(f'/project/fluxsar/Data/Sentinel-1/Products/Experiments/
 challenger_name = 'FluxSAR'
 model_name = 'SOBA_WV_sensible_v1'  # public name of the model, written to the file attributes
 calibration_update = pd.Timestamp('2020-05-12')  # update of the WV calibration, scenes before it go to a separate file
-challenger_version = 'v1'  # incremental: v1 is the first submission, v2 the second, etc.
+challenger_version = 'v2'  # incremental: v1 is the first submission, v2 the second, etc.
 prediction_column = 'hsb_predicted'  # upward sensible heat flux in W/m2
 platforms = ['S1A', 'S1B', 'S1C']
 sort_cols = ['sar_time', 'sar_lat', 'sar_lon']
@@ -73,17 +73,10 @@ if __name__ == "__main__":
     results = []
     for platform in platforms:
         df = pd.read_parquet(
-            find_file(f'{platform}_coaligned_catalogue_WV_*_20261012_*ERA5_?.?.parquet'),
+            find_file(f'{platform}_coaligned_catalogue_WV_*_20261229_*ERA5_1.0.parquet'),
             columns=list(dict.fromkeys(['primary_key'] + sort_cols + VARIABLES_TRAINING)),
             filters=[('legacy_usage', '==', 'Test')],
         ).reset_index()
-
-        ## -- the scenes must be exactly those of the reference test dataset
-        test_keys = pd.read_parquet(
-            find_file(f'{platform}_reference_test_dataset_WV_*_20261012_*ERA5_?.?.parquet'), columns=['primary_key'],
-        ).reset_index()['primary_key']
-        df = df.drop_duplicates('primary_key')
-        assert set(df['primary_key']) == set(test_keys), f'{platform}: scenes differ from the reference test dataset'
 
         ## -- scenes with missing SAR features stay in the file, with an empty prediction
         df['sar_wv_swath'] = add_swath_flag(df)
@@ -95,7 +88,11 @@ if __name__ == "__main__":
         results.append(df[['primary_key', prediction_column] + sort_cols])
 
     result = pd.concat(results).sort_values(sort_cols)
-    assert result['primary_key'].is_unique
+
+    ## -- the scenes must be exactly those of the reference test dataset
+    test_keys = pd.read_parquet(find_file('S1_reference_test_dataset_WV_20261229_sensible-heat-flux_1.0.parquet'), columns=['primary_key']).index
+    assert result['primary_key'].is_unique, 'scenes are not unique'
+    assert set(result['primary_key']) == set(test_keys), 'scenes differ from the reference test dataset'
 
     ## -- the optional epoch before the calibration update is saved separately
     before_update = result['sar_time'] < calibration_update

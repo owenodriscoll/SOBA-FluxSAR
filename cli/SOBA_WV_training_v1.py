@@ -18,7 +18,7 @@ from soba_fluxsar.utils.variables import VARIABLES_TRAINING
 ## -- Data source and training output
 experiment = 'SOBA_WV_training_v1'
 # CHANGE PATH (input): your folder with the public WV files, for the training datasets
-data_input = [str(i) for i in Path('/project/fluxsar/Public/SOBA/Data/WV/').rglob("*S1?_reference_train_dataset_WV_*_20261012_*ERA5_?.?.parquet")]
+data_input = [str(i) for i in Path('/project/fluxsar/Public/SOBA/Data/WV/').rglob("*S1?_reference_train_dataset_WV_*_20261229_*ERA5_?.?.parquet")]
 # CHANGE PATH (output): your folder for the trained models
 write_folder = f'/project/fluxsar/Data/Sentinel-1/Products/Experiments/20261009_WV_SOBA_VV/models/{experiment}/'
 

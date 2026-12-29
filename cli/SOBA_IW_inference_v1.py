@@ -4,13 +4,11 @@ datasets" v1.3.0 (sections 1.3, 2.3 and 4):
 https://soba.ifremer.fr/documents/dataset_description/SOBA_dataset_description_parquet_catalogue.pdf
 
 One file for all platforms, S1_challenger_<challenger-name>_IW_<productiondate>_<version>.parquet, with one row per tile of the
-S1?_reference_test_dataset_IW files up to the end of 2024 (all years except the 2023 training year). Later tiles are left out,
-because the Mediterranean is not available after 2024; S1C only has data from 2025 and is therefore not included. There is no
-conformal step, so no tiles are held out for calibration.
+S1_reference_test_dataset_IW file, in the same order (all years up to the end of 2024, except the 2023 training year). Later tiles are
+left out, because the Mediterranean is not available after 2024; S1C only has data from 2025 and is therefore not included. There is
+no conformal step, so no tiles are held out for calibration.
 
-`primary_key` is not unique for IW: its coordinates are rounded to 0.1 degree, while neighbouring tiles are ~0.09 degree apart, so
-~13 % of the tiles share their key with a neighbour. `sar_lat` and `sar_lon` are therefore added to the columns of the format
-description. Join on `primary_key`, `sar_lat` and `sar_lon`; the reference values are not included.
+The only columns are `primary_key` and `hsb_predicted`. The reference values are not included: join on `primary_key`.
 """
 import subprocess
 import cloudpickle
@@ -36,17 +34,14 @@ model_path = data_directory / 'models/SOBA_IW_sensible_v1'
 # CHANGE PATH (output): your folder for the new predictions
 output_directory = Path(f'/project/fluxsar/Data/Sentinel-1/Products/Experiments/{experiment}/challenger/')
 
-## -- production date of the catalogue of each platform (S1C only has data from 2025, after last_year)
-catalogues = {'S1A': '20261223', 'S1B': '20261223'}
+platforms = ['S1A', 'S1B']  # S1C only has data from 2025, after last_year
 last_year = 2024  # the Mediterranean is not available after 2024
 
 ## -- challenger file name and content
 challenger_name = 'FluxSAR'
 model_name = 'SOBA_IW_sensible_v1'  # public name of the model, written to the file attributes
-challenger_version = 'v1'  # incremental: v1 is the first submission, v2 the second, etc.
+challenger_version = 'v2'  # incremental: v1 is the first submission, v2 the second, etc.
 prediction_column = 'hsb_predicted'  # upward sensible heat flux in W/m2
-key_cols = ['primary_key', 'sar_lat', 'sar_lon']
-tile_cols = ['sar_safe_grd', 'sar_lat', 'sar_lon']  # identify a tile without the primary key
 sort_cols = ['sar_time', 'sar_lat', 'sar_lon']
 
 def find_file(pattern):
@@ -60,10 +55,6 @@ def library_version():
     command = ['git', '-c', f'safe.directory={repository}', '-C', repository, 'describe', '--always', '--dirty', '--abbrev=12']
     result = subprocess.run(command, capture_output=True, text=True)
     return f'commit {result.stdout.strip()}' if result.returncode == 0 else 'unknown'
-
-def tile_hashes(df):
-    """Sorted hash per tile, to compare two sets of tiles."""
-    return np.sort(pd.util.hash_pandas_object(df[tile_cols], index=False).to_numpy())
 
 ####################################################
 #################### PROCESSING ####################
@@ -86,56 +77,55 @@ if __name__ == "__main__":
         'challenger version': challenger_version,
         'model': model_name,
         'SAR input product-type': 'GRD',
-        'satellites': ', '.join(f'SENTINEL-{p[1:]}' for p in catalogues),
+        'satellites': ', '.join(f'SENTINEL-{p[1:]}' for p in platforms),
         'polarization': 'VV',
         'period': f'up to {last_year}-12-31 (the Mediterranean is not available afterwards)',
         'training period': '2023-01-01 to 2023-12-31 (excluded from this dataset)',
-        'primary_key': 'not unique: coordinates rounded to 0.1 degree; join on primary_key, sar_lat and sar_lon',
+        'primary_key': 'sar_safe_grd, sar_lon and sar_lat (0.01 degree)',
         prediction_column: 'upward surface sensible heat flux [W m-2], reference: era5_coare_hsb',
     }
-    schema = pa.schema(
-        [('primary_key', pa.string()), ('sar_lat', pa.float32()), ('sar_lon', pa.float32()), (prediction_column, pa.float32())],
-        metadata=attributes,
-    )
+    schema = pa.schema([('primary_key', pa.large_string()), (prediction_column, pa.float32())], metadata=attributes)
 
     output_directory.mkdir(parents=True, exist_ok=True)
     path_output = output_directory / f"S1_challenger_{challenger_name}_IW_{now.strftime('%Y%m%d')}_{challenger_version}.parquet"
-    path_partial = path_output.with_suffix('.partial')  # renamed once all platforms are complete
+    path_partial = path_output.with_suffix('.partial')  # renamed once all years are complete
+
+    catalogues = [find_file(f'{platform}_coaligned_catalogue_IW_*_20261229_*ERA5_CERRA_1.0.parquet') for platform in platforms]
+    test_file = find_file('S1_reference_test_dataset_IW_20261229_sensible-heat-flux_1.0.parquet')
 
     ## -- one year of one platform at a time, to limit the memory use
     n_total = 0
     with pq.ParquetWriter(path_partial, schema, compression='zstd', compression_level=3) as writer:
-        for platform, date in catalogues.items():
-            catalogue = find_file(f'{platform}_coaligned_catalogue_IW_*_{date}_*ERA5_CERRA_0.2.parquet')
-            test_file = find_file(f'{platform}_reference_test_dataset_IW_*_{date}_*ERA5_CERRA_0.2.parquet')
-
-            hashes = []
-            for path_year in sorted(catalogue.glob('year=*')):
-                if int(path_year.name.split('=')[1]) > last_year:
-                    continue
+        for year in range(2014, last_year + 1):
+            results = []
+            for path_year in [path for catalogue in catalogues for path in catalogue.glob(f'year={year}')]:
                 df = pd.read_parquet(
                     path_year,
-                    columns=list(dict.fromkeys(['primary_key', 'sar_safe_grd'] + sort_cols + VARIABLES_TRAINING)),
+                    columns=list(dict.fromkeys(['primary_key'] + sort_cols + VARIABLES_TRAINING)),
                     filters=[('legacy_usage', '==', 'Test')],
                 ).reset_index()
                 if len(df) == 0:  # training year
                     continue
-                df = df.sort_values(sort_cols, ignore_index=True)
-                assert not df.duplicated(key_cols).any(), f'{platform} {path_year.name}: tiles are not unique'
 
                 ## -- tiles with missing SAR features stay in the file, with an empty prediction
                 valid = np.isfinite(df[VARIABLES_TRAINING]).all(axis=1).to_numpy()
                 df[prediction_column] = np.nan
                 df.loc[valid, prediction_column] = np.asarray(model.predict(df.loc[valid, VARIABLES_TRAINING]), dtype=float).reshape(-1)
-                print(f'{platform} {path_year.name}: {len(df)} tiles, {(~valid).sum()} without prediction (missing SAR features)', flush=True)
+                print(f'{path_year.parent.name[:3]} {year}: {len(df)} tiles, {(~valid).sum()} without prediction (missing SAR features)', flush=True)
+                results.append(df[['primary_key', prediction_column] + sort_cols])
+            if not results:
+                continue
+            result = pd.concat(results).sort_values(sort_cols)
 
-                writer.write_table(pa.Table.from_pandas(df[schema.names], schema=schema, preserve_index=False, safe=False))
-                hashes.append(tile_hashes(df))
-                n_total += len(df)
+            ## -- the tiles must be exactly those of the reference test dataset, in the same order
+            period = [('sar_time', '>=', pd.Timestamp(f'{year}-01-01')), ('sar_time', '<', pd.Timestamp(f'{year + 1}-01-01'))]
+            test_keys = pd.read_parquet(test_file, columns=['primary_key'], filters=period).index
+            assert result['primary_key'].is_unique, f'{year}: tiles are not unique'
+            assert np.array_equal(result['primary_key'], test_keys), f'{year}: tiles differ from the reference test dataset'
 
-            ## -- the tiles must be exactly those of the reference test dataset up to the end of last_year
-            test_tiles = pd.read_parquet(test_file, columns=tile_cols, filters=[('sar_time', '<', pd.Timestamp(f'{last_year + 1}-01-01'))])
-            assert np.array_equal(np.sort(np.concatenate(hashes)), tile_hashes(test_tiles)), f'{platform}: tiles differ from the reference test dataset'
+            writer.write_table(pa.Table.from_pandas(result[schema.names], schema=schema, preserve_index=False, safe=False))
+            n_total += len(result)
 
+    assert n_total == pq.ParquetFile(test_file).metadata.num_rows, 'years are missing'
     path_partial.rename(path_output)
     print(f'saved {n_total} tiles to {path_output}')

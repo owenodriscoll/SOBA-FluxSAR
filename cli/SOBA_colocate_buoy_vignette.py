@@ -15,7 +15,7 @@ start_date = "2018-03-13"
 end_date = "2026-05-31"
 end_date_S1C_comissioning = "2025-05-21"
 
-version = "0.2"  # 0.2: from the catalogue without duplicates
+version = "1.0"  # 1.0: primary_key, ref_source, ref_id and ref_flag added
 
 # CHANGE PATH (input and output): your folder with the public WV catalogues; the co-locations are written to the same folder
 storage_directory = "/project/fluxsar/Public/SOBA/Data/WV/"
@@ -28,9 +28,9 @@ path_buoy = Path(
 path_sar = [
     f"{storage_directory}{i}"
     for i in [
-        "S1A_coaligned_catalogue_WV_20180313_20260530_20261228_SV_ERA5_0.2.parquet",
-        "S1B_coaligned_catalogue_WV_20180313_20211223_20261228_SV_ERA5_0.2.parquet",
-        "S1C_coaligned_catalogue_WV_20250521_20260530_20261228_SV_ERA5_0.2.parquet",
+        "S1A_coaligned_catalogue_WV_20180313_20260530_20261229_SV_ERA5_1.0.parquet",
+        "S1B_coaligned_catalogue_WV_20180313_20211223_20261229_SV_ERA5_1.0.parquet",
+        "S1C_coaligned_catalogue_WV_20250521_20260530_20261229_SV_ERA5_1.0.parquet",
     ]
 ]
 
@@ -286,6 +286,21 @@ if __name__ == "__main__":
 
     df_merged.drop_duplicates(inplace = True)
 
+    # The buoy is the reference of these files. The key has the position of the
+    # buoy, because a scene has one row for each buoy
+    df_merged["primary_key"] = (
+        df_merged["sar_safe_slc"]
+        + "_"
+        + df_merged["buoy_lon"].map("{:.1f}".format)
+        + "_"
+        + df_merged["buoy_lat"].map("{:.1f}".format)
+    )
+    df_merged["ref_source"] = "OceanSITES hourly buoy fluxes, COARE3.0"
+    df_merged["ref_id"] = df_merged["buoy_id"]
+    df_merged["ref_flag"] = df_merged["buoy_quality_shf"].astype("int8")
+    df_merged.set_index("primary_key", inplace=True)
+    assert df_merged.index.is_unique, "primary keys are not unique"
+
 
     print(
         f"Final merged dataset contains "
@@ -358,7 +373,7 @@ if __name__ == "__main__":
 
             table = pa.Table.from_pandas(
                 subset,
-                preserve_index=False,
+                preserve_index=True,
             )
 
             # ----------------------------------------------------
@@ -377,15 +392,27 @@ if __name__ == "__main__":
                     ),
                     b"satellite": sat.encode("utf-8"),
                     b"source ERA5": (
-                        b"Hourly ERA5 at 0.25 degree grid"
+                        b"Hourly ERA5 on a 0.25 degree grid"
                     ),
                     b"source ERA5_coare": (
                         b"ERA5 with COARE3.6"
                     ),
-                    b"source source ancillary datasets": (
+                    b"source buoy": (
+                        b"OceanSITES buoys (TAO/TRITON, PIRATA and RAMA), "
+                        b"hourly fluxes from COARE3.0"
+                    ),
+                    b"source ancillary datasets": (
                         b"sar_vignette_class_label: "
                         b"TenGeoP SAR Sentinel-1 "
                         b"surface roughness classification"
+                    ),
+                    b"primary_key": (
+                        b"sar_safe_slc, buoy_lon and buoy_lat (0.1 degree)"
+                    ),
+                    b"ref_id": b"buoy_id",
+                    b"ref_flag": (
+                        b"buoy_quality_shf: 1 = highest quality, "
+                        b"2 = default quality"
                     ),
                     b"creation_date": (
                         production_date.encode("utf-8")

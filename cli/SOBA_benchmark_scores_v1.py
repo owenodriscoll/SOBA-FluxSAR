@@ -32,8 +32,7 @@ from scipy.stats import wasserstein_distance
 # CHANGE PATH (input): your folder with the public files, with the subfolders WV and IW
 data_directory = Path('/project/fluxsar/Public/SOBA/Data')
 # file names of the predictions in these subfolders, change them only to score your own predictions
-challenger = {'WV': 'S1_challenger_FluxSAR_WV_20261222_v1.parquet', 'IW': 'S1_challenger_FluxSAR_IW_20261223_v1.parquet'}
-production_date = {'WV': '20261228', 'IW': '20261223'}  # of the test datasets (WV) and the catalogues (IW), both version 0.2
+challenger = {'WV': 'S1_challenger_FluxSAR_WV_20261229_v2.parquet', 'IW': 'S1_challenger_FluxSAR_IW_20261229_v2.parquet'}
 target, prediction = 'era5_coare_hsb', 'hsb_predicted'
 
 classes_to_include = ['WS', 'MCC', 'POS', 'AF']
@@ -53,31 +52,27 @@ def load_WV():
     """benchmark scenes, one row per scene"""
     columns = ['primary_key', 'sar_time', 'sar_lat', 'sar_lon', target]
     filters = [('sar_benchmark_flag', '==', 0), ('sar_vignette_class_label', 'in', classes_to_include)]
-    files = sorted((data_directory / 'WV').glob(f"S1?_reference_test_dataset_WV_*_{production_date['WV']}_*"))
-    df = pd.concat([pd.read_parquet(f, columns=columns, filters=filters).reset_index() for f in files])
+    file = data_directory / 'WV' / 'S1_reference_test_dataset_WV_20261229_sensible-heat-flux_1.0.parquet'
+    df = pd.read_parquet(file, columns=columns, filters=filters).reset_index()
     df = df.merge(pd.read_parquet(data_directory / 'WV' / challenger['WV']), on='primary_key', validate='one_to_one')
     df['image'] = np.arange(len(df))
     return df.dropna(subset=[target, prediction])
 
 
 def load_IW():
-    """all test tiles, including the edge tiles. The challenger file has the order of the catalogues, sorted per platform and year"""
-    keys = ['primary_key', 'sar_lat', 'sar_lon']
-    columns = keys + ['sar_time', 'sar_safe_grd', 'sar_tile_center_azimuth', 'sar_tile_center_range', 'sar_edge_flag', target]
+    """all test tiles, including the edge tiles. The challenger file is sorted by time, latitude and longitude"""
+    columns = ['primary_key', 'sar_time', 'sar_lat', 'sar_lon', 'sar_safe_grd', 'sar_tile_center_azimuth', 'sar_tile_center_range', 'sar_edge_flag', target]
 
-    def read_year(path):
-        table = pq.read_table(path, columns=columns, filters=[('legacy_usage', '==', 'Test')])
+    def read_year(year):
+        paths = (data_directory / 'IW').glob(f'S1[AB]_coaligned_catalogue_IW_*_20261229_*/year={year}')
+        table = pa.concat_tables([pq.read_table(path, columns=columns, filters=[('legacy_usage', '==', 'Test')]) for path in paths])
         return table.sort_by([(c, 'ascending') for c in ['sar_time', 'sar_lat', 'sar_lon']])
 
-    paths = [path for platform in ['S1A', 'S1B']
-             for path in sorted(next((data_directory / 'IW').glob(f"{platform}_coaligned_catalogue_IW_*_{production_date['IW']}_*")).glob('year=*'))
-             if int(path.name[5:]) <= last_year]
     with ThreadPoolExecutor(4) as pool:
-        reference = pa.concat_tables([t for t in pool.map(read_year, paths) if len(t)], promote_options='permissive')
+        reference = pa.concat_tables(pool.map(read_year, range(2014, last_year + 1)))
     predictions = pq.read_table(data_directory / 'IW' / challenger['IW'])
     assert len(reference) == len(predictions)
-    for c in keys:
-        assert pc.all(pc.equal(reference[c], predictions[c].cast(reference.schema.field(c).type))).as_py(), f'{c} differs'
+    assert pc.all(pc.equal(reference['primary_key'], predictions['primary_key'])).as_py(), 'the tiles differ'
 
     safe = reference['sar_safe_grd'].combine_chunks().dictionary_encode()
     df = reference.drop(['primary_key', 'sar_safe_grd']).to_pandas()

@@ -20,7 +20,7 @@ The datasets and the predictions are in the folders [WV](https://public.spider.s
 | `SOBA_colocate_buoy_vignette.py` | Co-location of the WV scenes with the tropical moored buoys |
 | **`notebooks/`** | |
 | `SOBA_benchmark_scores_v1.ipynb` | The same benchmark scores and figures for WV and IW, to score your own predictions. Needs only the public files, not this package |
-| `SOBA_<mode>_reference_inferences_v1.ipynb` | Evaluation against ERA5+COARE3.6, and against CERRA for IW |
+| `SOBA_<mode>_reference_inferences_v1.ipynb` | Evaluation against ERA5+COARE3.6; for IW also against CERRA, and across the swath |
 | `SOBA_example_predictions_v1.ipynb` | Example IW scene and WV track |
 | `SOBA_WV_buoy_comparison_v1.ipynb` | Comparison to the buoys, and the scores per sensor and swath |
 | **`src/soba_fluxsar/`** | |
